@@ -1,0 +1,19 @@
+[package]
+name = "poc-ddos-xdp-ebpf"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+poc-ddos-xdp-common = { path = "../poc-ddos-xdp-common" }
+
+aya-ebpf = { workspace = true }
+aya-log-ebpf = { workspace = true }
+aya.workspace = true
+network-types = "0.1.0"
+
+[build-dependencies]
+which = { workspace = true }
+
+[[bin]]
+name = "poc-ddos-xdp"
+path = "src/main.rs"
