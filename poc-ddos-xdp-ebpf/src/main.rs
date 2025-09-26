@@ -15,11 +15,13 @@ use aya_log_ebpf::info;
 
 
 use network_types::{
-    eth::{EthHdr, EtherType},
+    eth::EthHdr,
     ip::{IpProto, Ipv4Hdr},
     udp::UdpHdr,
 };
-use core::net::Ipv4Addr;
+
+// Removed std dependency - using manual byte array conversion instead
+
 
 #[map]
 static  mut COUNTER: aya_ebpf::maps::PerCpuArray<u32> = aya_ebpf::maps::PerCpuArray::<u32>::with_max_entries(1, 0);
@@ -94,14 +96,10 @@ fn try_poc_ddos_xdp(ctx: XdpContext) -> Result<u32, ExecutionError> {
         unsafe {
             // Change the destination MAC addresses and Ip to the honeypot
             (*eth_hdr).dst_addr = [0xF0, 0x2F, 0x4B, 0x14, 0x2D, 0x78];
-            let ip_str = "192.168.0.1";
-    
-            // 解析字符串为 Ipv4Addr
-            let ipv4 = ip_str.parse::<Ipv4Addr>().expect("not valid ipv4");
-    
-            // 转换为 [u8; 4]
-            (*ip_hdr).dst_addr = ipv4.octets();
-            // (*ip_hdr).dst_addr = [u8; 4]::from_be_bytes([192, 168, 2, 37]).to_be();
+            
+            // Set destination IP to 192.168.0.1 without using std
+            (*ip_hdr).dst_addr = [192, 168, 0, 1];
+            
             // Change the Mac address of the packet to the current interface MAC address
             (*eth_hdr).src_addr = [0xbc, 0x09, 0x1b, 0x98, 0x40, 0xae];
 
@@ -120,18 +118,15 @@ fn try_poc_ddos_xdp(ctx: XdpContext) -> Result<u32, ExecutionError> {
 
 
     unsafe {
-        let counter = COUNTER
+        let counter = (*core::ptr::addr_of_mut!(COUNTER))
                         .get_ptr_mut(0)
                         .ok_or(ExecutionError::FailedToGetCounter)?;
         if *counter < THRESHOLD {
             *counter += 1;
-            return Ok(xdp_action::XDP_PASS);
         }
-        Ok(xdp_action::XDP_PASS);
     }
+    
     info!(&ctx, "Packet received and processed");
-
-    // Return XDP_PASS action
     Ok(xdp_action::XDP_PASS)
 }
 
@@ -141,7 +136,7 @@ fn get_total_cpu_counter(cpu_cores: u32) -> u32 {
     for cpu in 0..cpu_cores {
         let c = unsafe {
             bpf_map_lookup_percpu_elem(
-                &mut COUNTER as *mut _ as *mut c_void,
+                core::ptr::addr_of_mut!(COUNTER) as *mut c_void,
                 &0 as *const _ as *const c_void,
                 cpu,
             )
