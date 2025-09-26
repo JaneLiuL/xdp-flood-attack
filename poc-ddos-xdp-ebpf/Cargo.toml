@@ -8,8 +8,7 @@ poc-ddos-xdp-common = { path = "../poc-ddos-xdp-common" }
 
 aya-ebpf = { workspace = true }
 aya-log-ebpf = { workspace = true }
-aya.workspace = true
-network-types = "0.1.0"
+network-types = { version = "0.1.0", default-features = false }
 
 [build-dependencies]
 which = { workspace = true }
